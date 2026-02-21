@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Music Playlist Exporter</title>
+  <meta name="description"
+    content="Authenticate with YouTube Music, view your playlists, and export them to CSV with Artist, Song Title, Album, and Year." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"
+            fill="currentColor" />
+        </svg>
+        <span class="logo-text">MusicExport</span>
+      </div>
+      <div id="user-controls" class="user-controls hidden">
+        <div class="user-badge">
+          <div class="user-dot"></div>
+          <span>Connected</span>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost" aria-label="Disconnect account">Disconnect</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- ── Hero / Setup+Login State ──────────────────── -->
+    <section id="hero-section" class="hero hidden" aria-label="Welcome section">
+      <div class="hero-content">
+        <div class="hero-badge">
+          <span class="badge-dot"></span>
+          Free forever · Read-only access · No data stored
+        </div>
+        <h1 class="hero-title">
+          Export Your<br />
+          <span class="gradient-text">YouTube Music</span><br />
+          Playlists
+        </h1>
+        <p class="hero-subtitle">
+          Connect your Google account to list all your playlists and export them as
+          CSV files — with Artist, Album, and Year.
+        </p>
+
+        <!-- ── Credentials Setup Card ─────────────────── -->
+        <div class="setup-card" id="setup-card">
+          <!-- Step 1: Enter Credentials -->
+          <div id="step-credentials" class="setup-step">
+            <div class="setup-step-header">
+              <div class="step-number" aria-hidden="true">1</div>
+              <div>
+                <h2 class="setup-step-title">Enter your OAuth 2.0 Credentials</h2>
+                <p class="setup-step-desc">
+                  Get these from <a href="https://console.cloud.google.com/" target="_blank" rel="noopener"
+                    class="link">Google Cloud Console</a>
+                  → APIs &amp; Services → Credentials → OAuth 2.0 Client ID (Web App).
+                  Add <code class="code-pill">http://localhost:3000/auth/callback</code> as a redirect URI.
+                </p>
+              </div>
+            </div>
+            <form id="credentials-form" class="credentials-form" novalidate>
+              <div class="field-group">
+                <label class="field-label" for="input-client-id">Client ID</label>
+                <input id="input-client-id" type="text" class="field-input"
+                  placeholder="123456789-abcdef.apps.googleusercontent.com" autocomplete="off" spellcheck="false"
+                  required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="input-client-secret">Client Secret</label>
+                <div class="field-input-wrap">
+                  <input id="input-client-secret" type="password" class="field-input" placeholder="GOCSPX-…"
+                    autocomplete="off" spellcheck="false" required />
+                  <button type="button" class="toggle-secret" id="toggle-secret-btn" aria-label="Show/hide secret"
+                    title="Toggle visibility">
+                    <svg id="eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"
+                        fill="currentColor" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div id="credentials-error" class="field-error hidden"></div>
+              <button type="submit" id="save-credentials-btn" class="btn btn-primary btn-full">
+                Save &amp; Continue
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8-8-8z" fill="currentColor" />
+                </svg>
+              </button>
+            </form>
+          </div>
+
+          <!-- Step 2: Sign in with Google (shown after credentials saved) -->
+          <div id="step-signin" class="setup-step hidden">
+            <div class="setup-step-header">
+              <div class="step-number step-number-done" aria-hidden="true">✓</div>
+              <div>
+                <h2 class="setup-step-title">Credentials saved!</h2>
+                <p class="setup-step-desc">Step 1 complete. Now sign in with your Google account to load your playlists.
+                </p>
+              </div>
+            </div>
+            <div class="step-signin-actions">
+              <a id="login-btn" href="/auth" class="btn btn-primary btn-full" aria-label="Login with Google">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                    fill="#4285F4" />
+                  <path
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                    fill="#34A853" />
+                  <path
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
+                    fill="#FBBC05" />
+                  <path
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                    fill="#EA4335" />
+                </svg>
+                Sign in with Google
+              </a>
+              <button id="edit-credentials-btn" class="btn btn-ghost" type="button">Edit credentials</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="hero-disclaimer">
+          Credentials are stored only in your browser session — never on our servers.
+        </p>
+      </div>
+
+      <!-- Hero Visual -->
+      <div class="hero-visual" aria-hidden="true">
+        <div class="preview-card">
+          <div class="preview-header">
+            <div class="preview-dots">
+              <span></span><span></span><span></span>
+            </div>
+            <span class="preview-title-bar">playlist_export.csv</span>
+          </div>
+          <div class="preview-table">
+            <div class="preview-row preview-row-header">
+              <span>Artist Name</span>
+              <span>Song Title</span>
+              <span>Album</span>
+              <span>Year</span>
+            </div>
+            <div class="preview-row">
+              <span>The Weeknd</span>
+              <span>Blinding Lights</span>
+              <span>After Hours</span>
+              <span>2019</span>
+            </div>
+            <div class="preview-row">
+              <span>Dua Lipa</span>
+              <span>Levitating</span>
+              <span>Future Nostalgia</span>
+              <span>2020</span>
+            </div>
+            <div class="preview-row">
+              <span>Harry Styles</span>
+              <span>As It Was</span>
+              <span>Harry's House</span>
+              <span>2022</span>
+            </div>
+            <div class="preview-row preview-row-fade">
+              <span>Taylor Swift</span>
+              <span>Anti-Hero</span>
+              <span>Midnights</span>
+              <span>2022</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Dashboard State ────────────────────────────── -->
+    <section id="dashboard-section" class="dashboard hidden" aria-label="Playlists dashboard">
+      <div class="dashboard-header">
+        <div>
+          <h1 class="dashboard-title">Your Playlists</h1>
+          <p class="dashboard-subtitle" id="playlist-count-label">Load your playlists to get started</p>
+        </div>
+        <button id="load-playlists-btn" class="btn btn-primary" aria-label="Load playlists from YouTube Music">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M17.65 6.35a7.958 7.958 0 0 0-6.15-2.35c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"
+              fill="currentColor" />
+          </svg>
+          Load Playlists
+        </button>
+      </div>
+
+      <div id="loading-state" class="loading-state hidden" role="status" aria-label="Loading playlists">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Fetching your playlists…</p>
+      </div>
+
+      <div id="error-state" class="error-state hidden" role="alert">
+        <div class="error-icon" aria-hidden="true">⚠</div>
+        <p id="error-message">Something went wrong.</p>
+        <button class="btn btn-ghost"
+          onclick="document.getElementById('error-state').classList.add('hidden')">Dismiss</button>
+      </div>
+
+      <div id="playlist-grid" class="playlist-grid" role="list" aria-label="Playlist list"></div>
+
+      <div id="empty-state" class="empty-state hidden">
+        <div class="empty-icon" aria-hidden="true">🎵</div>
+        <h2>No playlists found</h2>
+        <p>Your YouTube account doesn't have any playlists yet.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ── Export Loading Overlay ──────────────────────── -->
+  <div id="export-overlay" class="export-overlay hidden" role="dialog" aria-modal="true"
+    aria-label="Exporting playlist">
+    <div class="export-modal">
+      <div class="spinner spinner-large" aria-hidden="true"></div>
+      <h2>Exporting Playlist</h2>
+      <p id="export-overlay-label">Fetching tracks and building CSV…</p>
+    </div>
+  </div>
+
+  <!-- ── Toast Notification ──────────────────────────── -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer class="footer">
+    <p>Reads playlists with <strong>read-only</strong> access via YouTube Data API v3. No data is stored on the server.
+    </p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
